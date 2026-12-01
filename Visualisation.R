@@ -1,5 +1,6 @@
 # These are exploratory visualisations of unedited AudioMoth data and 
 # initial tests of various acoustic metrics.
+# NEED TO ADD SAVING OF IMAGES AND CSV FILES!
 
 # Install necessary packages if missing
 if (!requireNamespace("tuneR", quietly = TRUE)) install.packages("tuneR")
@@ -12,7 +13,7 @@ library(seewave)
 library(soundecology)
 
 # Set directory with WAV files to analyse (e.g. one AudioMoth folder)
-wav_dir <- "C:/Users/barbara/Desktop/Barbara/Kittiwakes_Exploration_2026/EXPLORATION/AudioMoth15_Sample"
+wav_dir <- "AudioMoth15_Sample"
 
 # Find all the WAV files in the folder to analyse
 files <- list.files(
@@ -52,7 +53,7 @@ file_stamps <- file_stamps[ord]  # Reorder times tamps so they match
 
 # BASIC SPECTROGRAM
 
-spectro_file <- sample(files, 1)                               # random file
+spectro_file <- sample(files, 1)  # random file
 # spectro_file <- file.path(wav_dir, "20260811_070001.WAV")    # specific file
 
 spectro_wav <- readWave(spectro_file)
@@ -120,100 +121,14 @@ image(
 )
 axis.POSIXct(1, at = pretty(lts_times, n = 8), format = "%b %d %H:%M")
 
-
-################################################################################
-# POWER SPECTRAL DENSITY (PSD)
-# Frequency range: 1500-4000 Hz
-
-
-# Calculate average spectrum for each recording
-
-psd_list <- lapply(seq_along(files), function(i) {
-  
-  wav <- readWave(files[i])
-  
-  spec <- meanspec(
-    wav,
-    f = wav@samp.rate,
-    wl = 2048,
-    wn = "hanning",
-    norm = FALSE,
-    dB = NULL,
-    plot = FALSE
-  )
-  
-  data.frame(
-    frequency = spec[, 1],
-    power = spec[, 2]
-  )
-})
-
-# Combine spectra
-psd_df <- do.call(rbind, psd_list)
-
-# Average power across recordings
-mean_psd <- aggregate(
-  power ~ frequency,
-  data = psd_df,
-  FUN = mean,
-  na.rm = TRUE
-)
-
-# Restrict frequency range
-mean_psd_band <- mean_psd[
-  mean_psd$frequency >= 1500 &
-    mean_psd$frequency <= 4000,
-]
-
-# Convert to dB
-mean_psd_band$power_db <- 10 * log10(
-  mean_psd_band$power + 1e-20
-)
-
-# Remove invalid values
-mean_psd_band <- mean_psd_band[
-  is.finite(mean_psd_band$power_db),
-]
-
-# Plot
-par(mfrow = c(1, 1))
-par(mar = c(5, 5, 4, 2) + 0.1)
-
-plot(
-  mean_psd_band$frequency,
-  mean_psd_band$power_db,
-  type = "l",
-  col = "darkgreen",
-  lwd = 1.5,
-  xlim = c(1500, 4000),
-  xlab = "Frequency (Hz)",
-  ylab = "Mean Power (dB)",
-  main = paste(
-    "Average Power Spectrum (1500-4000 Hz):",
-    basename(wav_dir)
-  )
-)
-
-abline(
-  v = c(1500, 4000),
-  col = "grey50",
-  lty = 2
-)
-
-# Export
-write.csv(
-  mean_psd_band,
-  "Average_PSD_1500-4000Hz.csv",
-  row.names = FALSE
-)
-################################################################################
-
-
 # RELATIVE SOUND PRESSURE LEVEL (Leq)
 # THREE FREQUENCY BANDS
 # 1. All frequencies
 # 2. 1500-4000 Hz
 # 3. 50-500 Hz
+
+# CHECK: All frequencies and high frequencies look suspiciously similar - check this
+# is correct!
 
 leq_list <- lapply(seq_along(files), function(i) {
   
@@ -443,7 +358,7 @@ axis.POSIXct(
 
 # Settings
 frame_duration <- 1
-background_percentile <- 0.50
+#background_percentile <- 0.50
 threshold_margin_db <- 3
 
 # Calculate 1-second RMS levels for every recording

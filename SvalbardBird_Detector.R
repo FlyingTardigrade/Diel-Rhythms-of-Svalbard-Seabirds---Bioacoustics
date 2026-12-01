@@ -1,5 +1,5 @@
 # Find calls of Svalbard bird species in a folder of AudioMoth recordings using BirdNET.
-# The first run is slow: birdnetR downloads its Python backend automatically.
+# Warning: The first run is SLOW: birdnetR downloads its Python backend automatically.
 
 # Install necessary packages if missing
 if (!requireNamespace("birdnetR", quietly = TRUE)) install.packages("birdnetR")
@@ -12,7 +12,8 @@ library(tuneR)
 library(seewave)
 
 # Set directory with WAV files to analyse (e.g. one AudioMoth folder)
-wav_dir <- "C:/Users/barbara/Desktop/Barbara/Kittiwakes_Exploration_2026/EXPLORATION/AudioMoth_10"
+# Assumption here is folder to analyse is in the working directory (i.e. with the script)
+wav_dir <- "AudioMoth10_Sample"
 
 # Settings
 min_confidence <- 0.25 # Increase this to decrease false positives
@@ -83,28 +84,29 @@ results <- do.call(rbind, lapply(files, function(f) {
 
 # Get results and save
 print(results)
-write.csv(results, "seabird_detections.csv", row.names = FALSE)
+write.csv(results, "seabird_detections.csv", row.names = FALSE)  
 if (is.null(results)) cat("No detections\n") else print(table(results$common_name))
 
 
-# ---- Spectrogram panels of detected calls -----------------------------------
+# SPECTROGRAMS OF DETECTED CALLS
 # One PNG per species per set of up to 8 calls (2 rows x 4 columns),
 # best-scoring detections first. Saved in a "spectrograms" folder.
 
-max_freq_hz <- 8000   # top of the frequency axis
-per_page    <- 8      # spectrograms per image
-dir.create("spectrograms", showWarnings = FALSE)
+max_freq_hz <- 8000 # top of the frequency axis
+per_page    <- 8 # spectrograms per image
+dir.create("spectrograms", showWarnings = FALSE) # Making new folder. 
 
 plot_call <- function(det) {
   wav <- readWave(det$path, from = det$start, to = det$end, units = "seconds")
   if (wav@stereo) wav <- mono(wav, "left")
   
   # ~40 ms window: fine frequency detail for low calls at any sample rate
+  # (Need to verify the window length)
   wl <- 2^ceiling(log2(0.04 * wav@samp.rate))
   s  <- spectro(wav, wl = wl, ovlp = 85, plot = FALSE)
   
-  keep <- s$freq * 1000 <= max_freq_hz                 # seewave gives kHz
-  amp  <- pmax(s$amp[keep, , drop = FALSE], -60)       # floor at -60 dB
+  keep <- s$freq * 1000 <= max_freq_hz # seewave gives kHz
+  amp  <- pmax(s$amp[keep, , drop = FALSE], -60) # floor at -60 dB
   
   image(s$time, s$freq[keep] * 1000, t(amp),
         col = hcl.colors(64, "viridis"), ylim = c(0, max_freq_hz), useRaster = TRUE,
@@ -114,19 +116,20 @@ plot_call <- function(det) {
         cex.main = 1)
 }
 
-if (!is.null(results)) {
-  for (sp in unique(results$common_name)) {
+#Warning: overwrites existing PNGs with the same name in "spectrograms"
+if (!is.null(results)) {  # Check if there are any detections
+  for (sp in unique(results$common_name)) {  # Looping over species
     dets  <- results[results$common_name == sp, ]
-    dets  <- dets[order(-dets$confidence), ]
-    pages <- split(seq_len(nrow(dets)), ceiling(seq_len(nrow(dets)) / per_page))
+    dets  <- dets[order(-dets$confidence), ]  # Sort by confidence (best first)
+    pages <- split(seq_len(nrow(dets)), ceiling(seq_len(nrow(dets)) / per_page))  # Split into groups
     
-    for (i in seq_along(pages)) {
+    for (i in seq_along(pages)) {  # One PNG per group of up to 8 calls
       out <- file.path("spectrograms",
                        sprintf("%s_set%d.png", gsub(" ", "_", sp), i))
-      png(out, width = 1600, height = 800, res = 110)
-      par(mfrow = c(2, 4), mar = c(4, 4, 3, 1))
-      for (r in pages[[i]]) plot_call(dets[r, ])
-      dev.off()
+      png(out, width = 1600, height = 800, res = 110)  # Open the image file
+      par(mfrow = c(2, 4), mar = c(4, 4, 3, 1))  # 2 x 4 grid of plots
+      for (r in pages[[i]]) plot_call(dets[r, ])  # Draw spectrograms
+      dev.off()  # Close and save
       cat("Saved", out, "\n")
     }
   }
